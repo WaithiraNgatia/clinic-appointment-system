@@ -16,9 +16,7 @@ def list_patient_appointments(
     patient: Patient = Depends(get_current_patient),
     db: Session = Depends(get_db),
 ) -> list[AppointmentOut]:
-    # The token proves *who* is asking; this checks they're asking about
-    # *themselves* — without it, any authenticated patient could view any
-    # other patient's schedule just by changing the URL.
+    
     if patient.patient_ref != patient_ref:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,

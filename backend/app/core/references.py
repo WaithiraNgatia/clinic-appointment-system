@@ -1,8 +1,6 @@
 """
 Generates short, opaque, human-readable reference codes (e.g. "PAT-9K2M7X",
 "CLN-7F4K92"). Used for both Patient.patient_ref and Appointment.booking_ref
-— same shape, same collision-handling needs, so one implementation covers
-both rather than duplicating this logic in two service modules.
 """
 
 import secrets

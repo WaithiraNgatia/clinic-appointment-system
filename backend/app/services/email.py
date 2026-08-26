@@ -1,12 +1,3 @@
-"""
-Email-sending abstraction. ConsoleEmailSender prints to stdout (used
-whenever no Resend API key is configured — local dev by default).
-ResendEmailSender sends real email via https://resend.com once
-RESEND_API_KEY is set. Which one is active is decided once, at import
-time, based on Settings — nothing else in the codebase needs to know or
-care which is in use.
-"""
-
 from abc import ABC, abstractmethod
 import httpx
 

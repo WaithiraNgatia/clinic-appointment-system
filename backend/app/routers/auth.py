@@ -26,20 +26,6 @@ def verify_otp_endpoint(payload: OtpVerify, db: Session = Depends(get_db)) -> Se
     return SessionOut(token=session.token, expires_at=session.expires_at)
 
 
-# def get_current_patient(
-#     authorization: str | None = Header(default=None),
-#     db: Session = Depends(get_db),
-# ) -> Patient:
-#     """
-#     Dependency for any endpoint that requires a verified patient session
-#     (e.g. GET /appointments/mine). Expects `Authorization: Bearer <token>`.
-#     """
-#     if authorization is None or not authorization.startswith("Bearer "):
-#         raise HTTPException(
-#             status.HTTP_401_UNAUTHORIZED, "Missing or invalid Authorization header."
-#         )
-#     token = authorization.removeprefix("Bearer ")
-#     return get_patient_from_token(db, token)
 def get_current_patient(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
