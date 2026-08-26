@@ -6,10 +6,10 @@ SQLAlchemy, and PostgreSQL (hosted on Supabase), deployed on Render with a
 GitHub Actions CI/CD pipeline.
 
 **Live API:** https://clinic-appointment-api-37ui.onrender.com
-**Interactive docs:** https://clinic-appointment-api-37ui.onrender.com/docs
-**Demo frontend:** `frontend-demo.html` in this repo — a standalone HTML page
-exercising every endpoint against the live API. Open it directly in a
-browser (no build step, no server needed).
+
+**Interactive docs:** https://clinic-appointment-api-37ui.onrender.com/docs — this is the intended way to explore and try every endpoint (booking, availability, cancel/reschedule, and the OTP-protected endpoints via the "Authorize" button).
+
+**Demo frontend:** `frontend-demo.html` in this repo — open directly in a browser, no build step needed.
 
 ---
 
@@ -93,6 +93,11 @@ Postgres database, not mocks — including a dedicated concurrency test.
 | `GET` | `/appointments/mine` | Bearer token | Upcoming appointments for the token's own patient |
 | `GET` | `/patients/{patient_ref}/appointments` | Bearer token | Same as above, addressed by `patient_ref`; 403 if the token belongs to a different patient |
 | `POST` | `/auth/otp/request` | none | Emails a 6-digit code (silent no-op for unregistered emails) |
+> **Testing the OTP flow?** This deployment has no real email provider
+> configured — verification codes are printed to the server's logs instead
+> of emailed. After calling `POST /auth/otp/request`, check Render's Logs
+> tab for a `--- EMAIL to ... ---` block containing the 6-digit code.
+
 | `POST` | `/auth/otp/verify` | none | Exchanges a valid code for a session token |
 | `GET` | `/health` | none | Liveness check |
 
@@ -134,7 +139,14 @@ Postgres database, not mocks — including a dedicated concurrency test.
 - **Real email delivery is optional, not finished.** The app defaults to
   logging OTP codes to server output (`ConsoleEmailSender`); a `ResendEmailSender`
   exists and activates automatically if `RESEND_API_KEY` is set, but this
-  deployment doesn't have one configured.
+  deployment doesn't have one configured. **To test the OTP flow on the
+  live deployment**: call `POST /auth/otp/request`, then check Render's
+  **Logs** tab (live/refreshed view) for a block starting with
+  `--- EMAIL to ... ---` containing the 6-digit code. One real gotcha we
+  hit building this: Python buffers stdout by default inside Docker
+  containers, so `print()` output can silently never reach the log stream
+  under light traffic — fixed with `ENV PYTHONUNBUFFERED=1` in the
+  Dockerfile.
 - **No separate staging/production database.** The live app and local
   development share the same Supabase "dev" project; a real production
   system would separate these.
