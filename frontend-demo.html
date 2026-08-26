@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Uhai Wellness Centre — Booking Demo</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Arial, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; margin-top: 2.5rem; border-bottom: 1px solid #ddd; padding-bottom: .3rem; }
+  label { display: block; margin-top: .75rem; font-size: .9rem; font-weight: 600; }
+  input, select { width: 100%; padding: .5rem; margin-top: .25rem; box-sizing: border-box; font-size: .95rem; }
+  button { margin-top: 1rem; padding: .6rem 1rem; font-size: .95rem; cursor: pointer; }
+  .slots { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+  .slot-btn { padding: .4rem .7rem; border: 1px solid #999; background: #fff; border-radius: 4px; cursor: pointer; }
+  .slot-btn.selected { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .result { margin-top: 1rem; padding: .75rem; border-radius: 6px; font-size: .9rem; white-space: pre-wrap; }
+  .result.ok { background: #ecfdf5; border: 1px solid #10b981; }
+  .result.err { background: #fef2f2; border: 1px solid #ef4444; }
+  .muted { color: #666; font-size: .85rem; }
+</style>
+</head>
+<body>
+
+<h1>Uhai Wellness Centre — Booking Demo</h1>
+<p class="muted">A minimal standalone page exercising the live API directly from the browser. Edit <code>API_BASE</code> below the page's script if you're pointing this at a different deployment.</p>
+
+<h2>1. Book an appointment</h2>
+<label>Doctor</label>
+<select id="doctorSelect"></select>
+
+<label>Service</label>
+<select id="serviceSelect"></select>
+
+<label>Date</label>
+<input type="date" id="dateInput">
+<button id="checkAvailabilityBtn">Check availability</button>
+
+<div id="slotsContainer" class="slots"></div>
+
+<label>Full name</label>
+<input type="text" id="fullName" placeholder="Jane Doe">
+<label>Phone</label>
+<input type="text" id="phone" placeholder="0712345678">
+<label>Email</label>
+<input type="email" id="email" placeholder="jane@example.com">
+
+<button id="bookBtn">Book appointment</button>
+<div id="bookResult" class="result" style="display:none"></div>
+
+<h2>2. Manage a booking (by booking reference)</h2>
+<label>Booking reference</label>
+<input type="text" id="manageBookingRef" placeholder="CLN-XXXXXX">
+
+<label>View booking</label>
+<button id="viewBookingBtn">Fetch booking</button>
+<div id="viewBookingResult" class="result" style="display:none"></div>
+
+<label>Cancel</label>
+<input type="text" id="cancelReason" placeholder="Reason for cancelling">
+<button id="cancelBtn">Cancel booking</button>
+
+<label>Reschedule</label>
+<input type="date" id="rescheduleDate">
+<input type="time" id="rescheduleTime" step="1800">
+<button id="rescheduleBtn">Reschedule</button>
+
+<div id="manageResult" class="result" style="display:none"></div>
+
+<h2>3. View all my appointments (OTP-verified)</h2>
+<label>Email</label>
+<input type="email" id="otpEmail" placeholder="jane@example.com">
+<button id="requestOtpBtn">Request code</button>
+<p class="muted">Check the API's server logs for the 6-digit code (no real email provider is configured on this deployment by default).</p>
+
+<label>Code</label>
+<input type="text" id="otpCode" placeholder="123456">
+<button id="verifyOtpBtn">Verify</button>
+
+<label>Patient reference (from your booking confirmation)</label>
+<input type="text" id="patientRefInput" placeholder="PAT-XXXXXX">
+<button id="viewMineBtn" disabled>View my appointments</button>
+<div id="authResult" class="result" style="display:none"></div>
+
+<script>
+const API_BASE = "https://clinic-appointment-api-37ui.onrender.com";
+
+let selectedSlot = null;
+let sessionToken = null;
+
+function showResult(el, ok, data) {
+  el.style.display = "block";
+  el.className = "result " + (ok ? "ok" : "err");
+  el.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+}
+
+async function loadDropdowns() {
+  const doctorSelect = document.getElementById("doctorSelect");
+  const serviceSelect = document.getElementById("serviceSelect");
+  try {
+    const [doctors, services] = await Promise.all([
+      fetch(`${API_BASE}/doctors`).then(r => r.json()),
+      fetch(`${API_BASE}/services`).then(r => r.json()),
+    ]);
+    doctorSelect.innerHTML = doctors.map(d => `<option value="${d.id}">${d.full_name} (${d.specialization || "General"})</option>`).join("");
+    serviceSelect.innerHTML = services.map(s => `<option value="${s.id}">${s.name}</option>`).join("");
+  } catch (e) {
+    doctorSelect.innerHTML = "<option>Failed to load — is the API reachable?</option>";
+  }
+}
+
+document.getElementById("checkAvailabilityBtn").addEventListener("click", async () => {
+  const doctorId = document.getElementById("doctorSelect").value;
+  const date = document.getElementById("dateInput").value;
+  const container = document.getElementById("slotsContainer");
+  selectedSlot = null;
+  if (!doctorId || !date) { container.textContent = "Pick a doctor and date first."; return; }
+
+  const resp = await fetch(`${API_BASE}/doctors/${doctorId}/availability?date=${date}`);
+  const data = await resp.json();
+  if (!resp.ok) { container.textContent = data.detail || "Error fetching availability."; return; }
+
+  if (data.available_slots.length === 0) {
+    container.textContent = "No available slots that day.";
+    return;
+  }
+  container.innerHTML = "";
+  data.available_slots.forEach(slot => {
+    const btn = document.createElement("button");
+    btn.className = "slot-btn";
+    btn.textContent = slot.slice(0, 5);
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".slot-btn").forEach(b => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      selectedSlot = slot;
+    });
+    container.appendChild(btn);
+  });
+});
+
+document.getElementById("bookBtn").addEventListener("click", async () => {
+  const resultEl = document.getElementById("bookResult");
+  if (!selectedSlot) { showResult(resultEl, false, "Pick a slot first."); return; }
+
+  const payload = {
+    doctor_id: parseInt(document.getElementById("doctorSelect").value, 10),
+    service_id: parseInt(document.getElementById("serviceSelect").value, 10),
+    appointment_date: document.getElementById("dateInput").value,
+    start_time: selectedSlot,
+    full_name: document.getElementById("fullName").value,
+    phone: document.getElementById("phone").value,
+    email: document.getElementById("email").value,
+  };
+
+  const resp = await fetch(`${API_BASE}/appointments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await resp.json();
+  showResult(resultEl, resp.ok, data);
+  if (resp.ok) {
+    document.getElementById("manageBookingRef").value = data.booking_ref;
+    document.getElementById("patientRefInput").value = data.patient_ref;
+  }
+});
+
+document.getElementById("viewBookingBtn").addEventListener("click", async () => {
+  const ref = document.getElementById("manageBookingRef").value.trim();
+  const resultEl = document.getElementById("viewBookingResult");
+  if (!ref) return;
+  const resp = await fetch(`${API_BASE}/appointments/${ref}`);
+  const data = await resp.json();
+  showResult(resultEl, resp.ok, data);
+});
+
+document.getElementById("cancelBtn").addEventListener("click", async () => {
+  const ref = document.getElementById("manageBookingRef").value.trim();
+  const reason = document.getElementById("cancelReason").value;
+  const resultEl = document.getElementById("manageResult");
+  if (!ref || !reason) { showResult(resultEl, false, "Need both a booking reference and a reason."); return; }
+
+  const resp = await fetch(`${API_BASE}/appointments/${ref}/cancel`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+  const data = await resp.json();
+  showResult(resultEl, resp.ok, data);
+});
+
+document.getElementById("rescheduleBtn").addEventListener("click", async () => {
+  const ref = document.getElementById("manageBookingRef").value.trim();
+  const date = document.getElementById("rescheduleDate").value;
+  const time = document.getElementById("rescheduleTime").value;
+  const resultEl = document.getElementById("manageResult");
+  if (!ref || !date || !time) { showResult(resultEl, false, "Need booking reference, date, and time."); return; }
+
+  const resp = await fetch(`${API_BASE}/appointments/${ref}/reschedule`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ appointment_date: date, start_time: time + ":00" }),
+  });
+  const data = await resp.json();
+  showResult(resultEl, resp.ok, data);
+});
+
+document.getElementById("requestOtpBtn").addEventListener("click", async () => {
+  const email = document.getElementById("otpEmail").value;
+  const resultEl = document.getElementById("authResult");
+  const resp = await fetch(`${API_BASE}/auth/otp/request`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  const data = await resp.json();
+  showResult(resultEl, resp.ok, data);
+});
+
+document.getElementById("verifyOtpBtn").addEventListener("click", async () => {
+  const email = document.getElementById("otpEmail").value;
+  const code = document.getElementById("otpCode").value;
+  const resultEl = document.getElementById("authResult");
+  const resp = await fetch(`${API_BASE}/auth/otp/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, code }),
+  });
+  const data = await resp.json();
+  showResult(resultEl, resp.ok, data);
+  if (resp.ok) {
+    sessionToken = data.token;
+    document.getElementById("viewMineBtn").disabled = false;
+  }
+});
+
+document.getElementById("viewMineBtn").addEventListener("click", async () => {
+  const patientRef = document.getElementById("patientRefInput").value.trim();
+  const resultEl = document.getElementById("authResult");
+  if (!sessionToken || !patientRef) { showResult(resultEl, false, "Verify a code and enter your patient reference first."); return; }
+
+  const resp = await fetch(`${API_BASE}/patients/${patientRef}/appointments`, {
+    headers: { Authorization: `Bearer ${sessionToken}` },
+  });
+  const data = await resp.json();
+  showResult(resultEl, resp.ok, data);
+});
+
+loadDropdowns();
+</script>
+</body>
+</html>
