@@ -40,10 +40,7 @@ def get_or_create_patient(
             db.flush()  # surfaces IntegrityError without committing yet
         except IntegrityError:
             db.rollback()
-            # Could be a (vanishingly rare) patient_ref collision, or a
-            # genuine race: someone else just created this exact phone
-            # number a moment ago. Distinguish by re-checking — if it's
-            # the latter, use their row rather than blindly retrying.
+       
             existing = db.execute(
                 select(Patient).where(Patient.phone == normalized_phone)
             ).scalar_one_or_none()

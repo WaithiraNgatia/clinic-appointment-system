@@ -1,13 +1,3 @@
-"""
-Proves the double-booking guard holds under real concurrency. Two threads
-race to book the exact same slot; the DB's partial unique index must
-ensure exactly one wins. Deliberately does NOT override get_db, so each
-thread's request goes through the real dependency (a fresh Session per
-request against the same test database) — that's the only way to
-genuinely exercise the DB-level constraint rather than an in-memory
-Python race that a shared-session test double would hide.
-"""
-
 import threading
 
 from fastapi.testclient import TestClient

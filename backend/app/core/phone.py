@@ -37,7 +37,6 @@ def normalize_phone(raw: str) -> str:
     else:
         raise InvalidPhoneNumber(f"Unrecognized phone number format: {raw!r}")
 
-    # A real phone number is realistically 8-15 digits after the '+'.
     digit_count = len(candidate) - 1
     if not (8 <= digit_count <= 15):
         raise InvalidPhoneNumber(f"Phone number has an implausible length: {raw!r}")

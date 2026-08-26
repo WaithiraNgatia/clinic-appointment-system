@@ -17,12 +17,7 @@ OTP_EXPIRY = timedelta(minutes=10)
 SESSION_EXPIRY = timedelta(hours=24)
 MAX_OTP_ATTEMPTS = 5
 
-# Note on hashing: sha256 alone is weak against brute force for a
-# low-entropy 6-digit code if the DB ever leaked — the real protection
-# here is the 10-minute expiry, the 5-attempt cap below, and one-time
-# consumption, not the hash strength itself. Acceptable for this scope;
-# worth revisiting (e.g. a slow hash, or a longer code) if this ever
-# handles real patient data at scale.
+
 def _hash_code(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 

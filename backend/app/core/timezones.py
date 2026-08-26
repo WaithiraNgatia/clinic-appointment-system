@@ -1,17 +1,3 @@
-"""
-Single source of truth for the clinic's operating timezone.
-
-Every appointment date/time stored in the database is Africa/Nairobi civil
-time (naive — no tzinfo attached to the stored value), because the clinic
-only operates in one timezone and we don't need the complexity of storing
-UTC + converting on every read. This module is the *only* place that
-should ever construct or interpret those values against a timezone.
-
-If a request ever includes explicit timezone info (a tz-aware datetime),
-`to_nairobi_local` converts it correctly. If it's naive, we assume the
-client already means Nairobi local time — which is the common case for a
-single-city clinic's own patients.
-"""
 
 from datetime import date, datetime, time, timezone
 from zoneinfo import ZoneInfo
